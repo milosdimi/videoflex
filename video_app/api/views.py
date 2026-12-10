@@ -3,18 +3,10 @@ from django.core.cache import cache
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from video_app.models import Video
 from video_app.utils import (
     VIDEO_LIST_CACHE_KEY, VIDEO_LIST_CACHE_TIMEOUT, hls_file_response,
+    load_video_list,
 )
-
-from .serializers import VideoSerializer
-
-
-def load_video_list():
-    """All converted videos, newest first, as plain data for the cache."""
-    videos = Video.objects.filter(is_converted=True)
-    return [dict(item) for item in VideoSerializer(videos, many=True).data]
 
 
 class VideoListView(APIView):

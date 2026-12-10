@@ -6,6 +6,9 @@ from django.conf import settings
 from django.core.cache import cache
 from django.http import FileResponse, Http404
 
+from .api.serializers import VideoSerializer
+from .models import Video
+
 RESOLUTIONS = {'480p': 480, '720p': 720, '1080p': 1080}
 VIDEO_LIST_CACHE_KEY = 'video_list'
 VIDEO_LIST_CACHE_TIMEOUT = 60 * 15
@@ -66,3 +69,9 @@ def hls_file_response(movie_id, resolution, filename, content_type):
     if not path.is_file():
         raise Http404('Video or file not found.')
     return FileResponse(path.open('rb'), content_type=content_type)
+
+
+def load_video_list():
+    """All converted videos, newest first, as plain data for the cache."""
+    videos = Video.objects.filter(is_converted=True)
+    return [dict(item) for item in VideoSerializer(videos, many=True).data]
