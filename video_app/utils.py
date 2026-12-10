@@ -1,0 +1,56 @@
+"""Helpers for FFmpeg commands, HLS paths, file cleanup and the cache."""
+import shutil
+from pathlib import Path
+
+from django.conf import settings
+from django.core.cache import cache
+
+RESOLUTIONS = {'480p': 480, '720p': 720, '1080p': 1080}
+VIDEO_LIST_CACHE_KEY = 'video_list'
+
+
+def hls_dir(video_id, resolution=None):
+    """Folder with the HLS files of a video (optionally one resolution)."""
+    folder = Path(settings.MEDIA_ROOT) / 'hls' / str(video_id)
+    return folder / resolution if resolution else folder
+
+
+def thumbnail_name(video_id):
+    """Path of a generated thumbnail, relative to MEDIA_ROOT."""
+    return f'thumbnails/{video_id}.jpg'
+
+
+def build_thumbnail_command(source, target):
+    """FFmpeg command: save the frame after 1 second as JPEG."""
+    return [
+        'ffmpeg', '-y', '-ss', '1', '-i', str(source),
+        '-frames:v', '1', '-q:v', '2', str(target),
+    ]
+
+
+def build_hls_command(source, output_dir, height):
+    """FFmpeg command: convert to HLS (index.m3u8 + 000.ts, 001.ts ...)."""
+    return [
+        'ffmpeg', '-y', '-i', str(source),
+        '-vf', f'scale=-2:{height}',
+        '-c:v', 'libx264', '-crf', '23', '-preset', 'veryfast',
+        '-force_key_frames', 'expr:gte(t,n_forced*6)',
+        '-c:a', 'aac', '-b:a', '128k',
+        '-f', 'hls', '-hls_time', '6', '-hls_playlist_type', 'vod',
+        '-hls_segment_filename', str(output_dir / '%03d.ts'),
+        str(output_dir / 'index.m3u8'),
+    ]
+
+
+def delete_video_files(video):
+    """Delete original, thumbnail and HLS folder of a video."""
+    if video.video_file:
+        video.video_file.delete(save=False)
+    if video.thumbnail:
+        video.thumbnail.delete(save=False)
+    shutil.rmtree(hls_dir(video.id), ignore_errors=True)
+
+
+def clear_video_list_cache():
+    """Remove the cached video list, so the next request reloads it."""
+    cache.delete(VIDEO_LIST_CACHE_KEY)
