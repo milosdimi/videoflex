@@ -2,8 +2,11 @@ asgiref==3.13.0
 click==8.5.1
 coverage==7.18.0
 croniter==7.0.0
+diff-match-patch==20241021
 Django==6.1.4
 django-cors-headers==4.9.0
+django-debug-toolbar==9.0.0
+django-import-export==4.4.7
 django-redis==7.0.0
 django-rq==4.2.0
 djangorestframework==3.18.3
@@ -17,6 +20,7 @@ python-dotenv==1.2.4
 redis==8.2.0
 rq==3.1.0
 sqlparse==0.6.1
+tablib==3.10.0
 typing_extensions==4.16.0
 tzdata==2026.6
 whitenoise==6.12.0

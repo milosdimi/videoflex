@@ -1,6 +1,7 @@
 """Django settings for the Videoflix backend (values come from the .env file)."""
 
 import os
+import sys
 from datetime import timedelta
 from pathlib import Path
 
@@ -39,6 +40,7 @@ INSTALLED_APPS = [
     'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'django_rq',
+    'import_export',
     'auth_app',
     'video_app',
 ]
@@ -54,6 +56,15 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
+
+# Django Debug Toolbar: only for local development (DEBUG=True), never in
+# tests (recommended by the toolbar docs). Requests reach Django through
+# nginx, so the IP check (INTERNAL_IPS) cannot work: show it whenever DEBUG.
+TESTING = 'test' in sys.argv
+ENABLE_DEBUG_TOOLBAR = DEBUG and not TESTING
+INSTALLED_APPS += ['debug_toolbar'] if ENABLE_DEBUG_TOOLBAR else []
+MIDDLEWARE += ['debug_toolbar.middleware.DebugToolbarMiddleware'] if ENABLE_DEBUG_TOOLBAR else []
+DEBUG_TOOLBAR_CONFIG = {'SHOW_TOOLBAR_CALLBACK': lambda request: DEBUG}
 
 ROOT_URLCONF = 'core.urls'
 
