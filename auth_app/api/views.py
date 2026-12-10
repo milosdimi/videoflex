@@ -1,5 +1,7 @@
 """Views of the auth app."""
 import django_rq
+from django.contrib.auth.models import User
+from django.contrib.auth.tokens import default_token_generator
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -7,14 +9,17 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from auth_app.tasks import send_activation_email
+from auth_app.tasks import send_activation_email, send_password_reset_email
 from auth_app.tokens import account_activation_token
 from auth_app.utils import (
     build_frontend_link, delete_auth_cookies, encode_uid, get_user_from_uid,
     set_auth_cookie,
 )
 
-from .serializers import LoginSerializer, RegistrationSerializer
+from .serializers import (
+    LoginSerializer, PasswordConfirmSerializer, PasswordResetSerializer,
+    RegistrationSerializer,
+)
 
 REFRESH_MISSING = {'detail': 'Refresh token missing.'}
 
@@ -115,3 +120,40 @@ class TokenRefreshView(PublicAPIView):
         response = Response({'detail': 'Token refreshed', 'access': str(access)})
         set_auth_cookie(response, 'access_token', access)
         return response
+
+
+class PasswordResetView(PublicAPIView):
+    """POST /api/password_reset/ – send a reset link if the user exists."""
+
+    def post(self, request):
+        """Always answer the same, so nobody learns if an account exists."""
+        serializer = PasswordResetSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        email = serializer.validated_data['email']
+        user = User.objects.filter(username=email, is_active=True).first()
+        if user:
+            self.queue_reset_email(user)
+        return Response({'detail': 'An email has been sent to reset your password.'})
+
+    def queue_reset_email(self, user):
+        """Create the reset link and send the mail in the background."""
+        token = default_token_generator.make_token(user)
+        link = build_frontend_link('confirm_password.html', encode_uid(user), token)
+        django_rq.enqueue(send_password_reset_email, user.email, link)
+
+
+class PasswordConfirmView(PublicAPIView):
+    """POST /api/password_confirm/<uidb64>/<token>/ – set a new password."""
+
+    def post(self, request, uidb64, token):
+        """Check the link, then validate and save the new password."""
+        user = get_user_from_uid(uidb64)
+        if user is None or not default_token_generator.check_token(user, token):
+            return Response(
+                {'detail': 'The reset link is invalid or has expired.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = PasswordConfirmSerializer(data=request.data, context={'user': user})
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        return Response({'detail': 'Your Password has been successfully reset.'})

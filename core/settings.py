@@ -176,5 +176,8 @@ MAILERS = {
 }
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@videoflix.local')
 
+# Password reset links are valid for 24 hours (as written in the email).
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24
+
 # Links in activation / password reset emails point to the frontend.
 FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://127.0.0.1:5500').rstrip('/')

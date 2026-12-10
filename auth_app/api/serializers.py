@@ -6,6 +6,15 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
 GENERIC_ERROR = 'Please check your input and try again.'
+PASSWORDS_DIFFER = 'Passwords do not match.'
+
+
+def check_password_strength(password, user, field):
+    """Run Django's password validators; errors belong to the given field."""
+    try:
+        validate_password(password, user=user)
+    except DjangoValidationError as error:
+        raise serializers.ValidationError({field: list(error.messages)})
 
 
 class RegistrationSerializer(serializers.Serializer):
@@ -22,18 +31,12 @@ class RegistrationSerializer(serializers.Serializer):
     def validate(self, attrs):
         """Check passwords and that the email is not registered yet."""
         if attrs['password'] != attrs['confirmed_password']:
-            raise serializers.ValidationError({'confirmed_password': 'Passwords do not match.'})
+            raise serializers.ValidationError({'confirmed_password': PASSWORDS_DIFFER})
         if User.objects.filter(username=attrs['email']).exists():
             raise serializers.ValidationError(GENERIC_ERROR)
-        self.check_password_strength(attrs['password'], attrs['email'])
+        new_user = User(username=attrs['email'], email=attrs['email'])
+        check_password_strength(attrs['password'], new_user, 'password')
         return attrs
-
-    def check_password_strength(self, password, email):
-        """Run Django's password validators (length, common, numeric...)."""
-        try:
-            validate_password(password, user=User(username=email, email=email))
-        except DjangoValidationError as error:
-            raise serializers.ValidationError({'password': list(error.messages)})
 
     def create(self, validated_data):
         """Create the user; the account stays inactive until activation."""
@@ -57,3 +60,34 @@ class LoginSerializer(serializers.Serializer):
             raise serializers.ValidationError(GENERIC_ERROR)
         attrs['user'] = user
         return attrs
+
+
+class PasswordResetSerializer(serializers.Serializer):
+    """Email address for the password reset mail."""
+
+    email = serializers.EmailField()
+
+    def validate_email(self, value):
+        """Compare emails in lower case."""
+        return value.lower()
+
+
+class PasswordConfirmSerializer(serializers.Serializer):
+    """New password for the user given in the context ('user')."""
+
+    new_password = serializers.CharField(write_only=True)
+    confirm_password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        """Both passwords must match and be strong enough."""
+        if attrs['new_password'] != attrs['confirm_password']:
+            raise serializers.ValidationError({'confirm_password': PASSWORDS_DIFFER})
+        check_password_strength(attrs['new_password'], self.context['user'], 'new_password')
+        return attrs
+
+    def save(self):
+        """Store the new password (hashed); the old one is replaced."""
+        user = self.context['user']
+        user.set_password(self.validated_data['new_password'])
+        user.save(update_fields=['password'])
+        return user
