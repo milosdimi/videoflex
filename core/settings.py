@@ -1,6 +1,7 @@
 """Django settings for the Videoflix backend (values come from the .env file)."""
 
 import os
+from datetime import timedelta
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -35,6 +36,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'django_rq',
     'auth_app',
@@ -129,6 +131,27 @@ STORAGES = {
 }
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'auth_app.api.authentication.CookieJWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+}
+
+# The frontend refreshes the access token every 20 minutes.
+SIMPLE_JWT = {
+    'ACCESS_TOKEN_LIFETIME': timedelta(minutes=30),
+    'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
+}
+
+# Auth cookies. Locally (http) they are not "Secure" and use SameSite=Lax.
+# On the server (frontend and API on different domains) set
+# JWT_COOKIE_SECURE=True and JWT_COOKIE_SAMESITE=None.
+JWT_COOKIE_SECURE = env_bool('JWT_COOKIE_SECURE', False)
+JWT_COOKIE_SAMESITE = os.environ.get('JWT_COOKIE_SAMESITE', 'Lax')
 
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS', 'http://127.0.0.1:5500,http://localhost:5500')
 CORS_ALLOW_CREDENTIALS = True

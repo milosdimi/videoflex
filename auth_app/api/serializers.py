@@ -1,4 +1,5 @@
 """Serializers of the auth app."""
+from django.contrib.auth import authenticate
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -41,3 +42,18 @@ class RegistrationSerializer(serializers.Serializer):
             username=email, email=email,
             password=validated_data['password'], is_active=False,
         )
+
+
+class LoginSerializer(serializers.Serializer):
+    """Checks email and password; inactive users cannot log in."""
+
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        """Authenticate the user; always answer with a generic error."""
+        user = authenticate(username=attrs['email'].lower(), password=attrs['password'])
+        if user is None:
+            raise serializers.ValidationError(GENERIC_ERROR)
+        attrs['user'] = user
+        return attrs

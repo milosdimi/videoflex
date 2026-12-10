@@ -1,4 +1,4 @@
-"""Helpers for activation / reset links and HTML emails."""
+"""Helpers for auth cookies, activation / reset links and HTML emails."""
 from email.message import MIMEPart
 from pathlib import Path
 from urllib.parse import urlencode
@@ -9,8 +9,31 @@ from django.core.mail import EmailMultiAlternatives
 from django.template.loader import render_to_string
 from django.utils.encoding import force_bytes, force_str
 from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
+from rest_framework_simplejwt.settings import api_settings
 
 LOGO_PATH = Path(__file__).resolve().parent / 'assets' / 'logo.png'
+COOKIE_LIFETIMES = {
+    'access_token': api_settings.ACCESS_TOKEN_LIFETIME,
+    'refresh_token': api_settings.REFRESH_TOKEN_LIFETIME,
+}
+
+
+def set_auth_cookie(response, name, value):
+    """Store a token as HttpOnly cookie on the response."""
+    response.set_cookie(
+        name,
+        str(value),
+        max_age=int(COOKIE_LIFETIMES[name].total_seconds()),
+        httponly=True,
+        secure=settings.JWT_COOKIE_SECURE,
+        samesite=settings.JWT_COOKIE_SAMESITE,
+    )
+
+
+def delete_auth_cookies(response):
+    """Remove both auth cookies from the browser."""
+    for name in COOKIE_LIFETIMES:
+        response.delete_cookie(name, samesite=settings.JWT_COOKIE_SAMESITE)
 
 
 def encode_uid(user):
