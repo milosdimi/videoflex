@@ -4,9 +4,11 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.cache import cache
+from django.http import FileResponse, Http404
 
 RESOLUTIONS = {'480p': 480, '720p': 720, '1080p': 1080}
 VIDEO_LIST_CACHE_KEY = 'video_list'
+VIDEO_LIST_CACHE_TIMEOUT = 60 * 15
 
 
 def hls_dir(video_id, resolution=None):
@@ -54,3 +56,13 @@ def delete_video_files(video):
 def clear_video_list_cache():
     """Remove the cached video list, so the next request reloads it."""
     cache.delete(VIDEO_LIST_CACHE_KEY)
+
+
+def hls_file_response(movie_id, resolution, filename, content_type):
+    """Return an HLS file as response, or raise 404 if it does not exist."""
+    if resolution not in RESOLUTIONS:
+        raise Http404('Resolution not available.')
+    path = hls_dir(movie_id, resolution) / filename
+    if not path.is_file():
+        raise Http404('Video or file not found.')
+    return FileResponse(path.open('rb'), content_type=content_type)
