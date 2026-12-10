@@ -159,9 +159,9 @@ SIMPLE_JWT = {
     'REFRESH_TOKEN_LIFETIME': timedelta(days=1),
 }
 
-# Auth cookies. Locally (http) they are not "Secure" and use SameSite=Lax.
-# On the server (frontend and API on different domains) set
-# JWT_COOKIE_SECURE=True and JWT_COOKIE_SAMESITE=None.
+# Auth cookies. Locally (http) they are not "Secure" and use SameSite "Lax".
+# On the server (frontend and API on different domains) the two .env
+# values must be "True" (secure) and "None" (samesite).
 JWT_COOKIE_SECURE = env_bool('JWT_COOKIE_SECURE', False)
 JWT_COOKIE_SAMESITE = os.environ.get('JWT_COOKIE_SAMESITE', 'Lax')
 
