@@ -1,0 +1,25 @@
+# Private project notes (not for GitHub)
+docs/
+
+# Secrets
+.env
+
+# Python / virtual environment
+env/
+venv/
+__pycache__/
+*.pyc
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+# Tests / coverage
+.coverage
+htmlcov/
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
