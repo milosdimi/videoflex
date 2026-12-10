@@ -37,6 +37,7 @@ INSTALLED_APPS = [
     'rest_framework',
     'corsheaders',
     'django_rq',
+    'auth_app',
 ]
 
 MIDDLEWARE = [
@@ -151,3 +152,6 @@ MAILERS = {
     },
 }
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'noreply@videoflix.local')
+
+# Links in activation / password reset emails point to the frontend.
+FRONTEND_URL = os.environ.get('FRONTEND_URL', 'http://127.0.0.1:5500').rstrip('/')
