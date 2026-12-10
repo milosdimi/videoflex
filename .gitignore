@@ -1,6 +1,7 @@
 # Private project notes (not for GitHub)
 docs/
 TODO.md
+test_videos/
 
 # Secrets
 .env
