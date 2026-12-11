@@ -43,6 +43,12 @@ class VideoListTests(VideoTestCase):
         self.assertEqual(item['id'], video.id)
         self.assertTrue(item['thumbnail_url'].startswith('http://testserver/media/thumbnails/'))
 
+    def test_https_thumbnail_url_behind_cloudflare(self):
+        """Behind Cloudflare (Cf-Visitor header) the thumbnail URL uses https."""
+        create_converted_video()
+        response = self.client.get(self.url, HTTP_HOST='testserver', HTTP_CF_VISITOR='{"scheme":"https"}')
+        self.assertTrue(response.data[0]['thumbnail_url'].startswith('https://testserver/media/thumbnails/'))
+
     def test_list_newest_first(self):
         """Videos are sorted by creation date, newest first."""
         old = create_converted_video(title='Old')

@@ -168,6 +168,11 @@ JWT_COOKIE_SAMESITE = os.environ.get('JWT_COOKIE_SAMESITE', 'Lax')
 CORS_ALLOWED_ORIGINS = env_list('CORS_ALLOWED_ORIGINS', 'http://127.0.0.1:5500,http://localhost:5500')
 CORS_ALLOW_CREDENTIALS = True
 
+# Behind Cloudflare the request reaches nginx over http, and the nginx.conf of the
+# Docker setup always sends X-Forwarded-Proto "http". Cloudflare adds the header
+# Cf-Visitor with the original scheme, so Django builds https links from it.
+SECURE_PROXY_SSL_HEADER = ('HTTP_CF_VISITOR', '{"scheme":"https"}')
+
 # Django 6.1 configures email with MAILERS (EMAIL_* settings are deprecated).
 # The .env variable names from the Developer Akademie template stay the same.
 SMTP_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
