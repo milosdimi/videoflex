@@ -179,6 +179,7 @@ SMTP_OPTIONS = {
     'password': os.environ.get('EMAIL_HOST_PASSWORD', ''),
     'use_tls': env_bool('EMAIL_USE_TLS', True),
     'use_ssl': env_bool('EMAIL_USE_SSL', False),
+    'timeout': 30,
 }
 MAILERS = {
     'default': {
