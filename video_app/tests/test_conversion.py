@@ -51,6 +51,62 @@ class SignalTests(VideoTestCase):
         self.assertEqual(str(create_video(title='My movie')), 'My movie')
 
 
+class ReplaceFileTests(VideoTestCase):
+    """A file replaced in the admin is deleted; a new video is converted again."""
+
+    def setUp(self):
+        """A converted video with generated thumbnail and HLS files."""
+        super().setUp()
+        self.video = create_video()
+        convert_video(self.video.id)
+        self.video.refresh_from_db()
+        self.old_video_path = Path(self.video.video_file.path)
+        Path(self.video.thumbnail.path).write_bytes(b'img')
+        self.ffmpeg_mock.reset_mock()
+
+    def replace_video_file(self, execute=True):
+        """Save the video with a new file, like the admin does."""
+        with self.captureOnCommitCallbacks(execute=execute):
+            self.video.video_file = SimpleUploadedFile('new.mp4', b'new-video', 'video/mp4')
+            self.video.save()
+
+    def test_new_video_file_is_converted_again(self):
+        """Old original and old HLS segments are removed, then FFmpeg runs again."""
+        old_segment = hls_dir(self.video.id, '480p') / '099.ts'
+        old_segment.write_bytes(b'old')
+        self.replace_video_file()
+        self.enqueue_mock.assert_called_with(convert_video, self.video.id, job_timeout=3600)
+        self.assertFalse(self.old_video_path.exists())
+        self.assertFalse(old_segment.exists())
+        self.assertEqual(self.ffmpeg_mock.call_count, 4)
+        self.assertTrue(Video.objects.get(pk=self.video.id).is_converted)
+
+    def test_replaced_video_is_hidden_until_converted(self):
+        """Until the job has run, the video is not in the list."""
+        self.replace_video_file(execute=False)
+        video = Video.objects.get(pk=self.video.id)
+        self.assertFalse(video.is_converted)
+        self.assertEqual(video.thumbnail.name, '')
+
+    def test_uploaded_thumbnail_is_kept(self):
+        """An own thumbnail stays when only the video file changes."""
+        self.video.thumbnail = SimpleUploadedFile('own.jpg', b'img')
+        self.video.save()
+        self.replace_video_file()
+        self.assertEqual(Video.objects.get(pk=self.video.id).thumbnail.name, 'thumbnails/own.jpg')
+        self.assertEqual(self.ffmpeg_mock.call_count, 3)
+
+    def test_new_thumbnail_deletes_old_one(self):
+        """A replaced thumbnail is deleted without a new conversion."""
+        old_thumbnail = Path(self.video.thumbnail.path)
+        self.enqueue_mock.reset_mock()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.video.thumbnail = SimpleUploadedFile('own.jpg', b'img')
+            self.video.save()
+        self.assertFalse(old_thumbnail.exists())
+        self.enqueue_mock.assert_not_called()
+
+
 class ConvertVideoTests(VideoTestCase):
     """The job creates thumbnail and HLS files with FFmpeg."""
 

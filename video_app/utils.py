@@ -4,6 +4,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core.files.storage import default_storage
 from django.http import FileResponse, Http404
 
 from .api.serializers import VideoSerializer
@@ -47,13 +48,37 @@ def build_hls_command(source, output_dir, height):
     ]
 
 
+def delete_hls_files(video_id):
+    """Delete the HLS folder of a video (all resolutions)."""
+    shutil.rmtree(hls_dir(video_id), ignore_errors=True)
+
+
 def delete_video_files(video):
     """Delete original, thumbnail and HLS folder of a video."""
     if video.video_file:
         video.video_file.delete(save=False)
     if video.thumbnail:
         video.thumbnail.delete(save=False)
-    shutil.rmtree(hls_dir(video.id), ignore_errors=True)
+    delete_hls_files(video.id)
+
+
+def replaced_files(old, new):
+    """Names of stored files that the new version of a video no longer uses."""
+    pairs = [(old.video_file, new.video_file), (old.thumbnail, new.thumbnail)]
+    return [old_file.name for old_file, new_file in pairs if old_file and old_file.name != new_file.name]
+
+
+def delete_files(names):
+    """Delete files from the media storage."""
+    for name in names:
+        default_storage.delete(name)
+
+
+def reset_conversion(video):
+    """Hide a video until it is converted again; drop a generated thumbnail."""
+    video.is_converted = False
+    if video.thumbnail.name == thumbnail_name(video.pk):
+        video.thumbnail = ''
 
 
 def clear_video_list_cache():
