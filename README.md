@@ -1,5 +1,7 @@
 # Videoflix – Backend
 
+[![Tests](https://github.com/milosdimi/videoflex/actions/workflows/ci.yml/badge.svg)](https://github.com/milosdimi/videoflex/actions/workflows/ci.yml)
+
 REST API for **Videoflix**, a small Netflix-style video streaming platform.
 Users register, activate their account by email, log in and stream videos in
 480p, 720p or 1080p. Uploaded videos are converted to **HLS** with **FFmpeg**
